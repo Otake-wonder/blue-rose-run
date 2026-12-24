@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ja"><head><meta charset="utf-8">
 <title>ブルーローズ・ラン</title>
-<meta name="claude:search" content="青いバラを集めて競馬場を走る、アニメ調（トゥーン）の横スクロール3Dランゲーム。青と白のドレスのちびキャラをタップやスペースキーでジャンプさせ、2段ジャンプの宙返りで高いバラを取る。景色はスタンド前、スタート地点、桜のコーナー、ダートコースと変わり、バラを集めると仲間が増える。FPS、処理時間、描画回数、三角面数を表示し、1体から40体までの負荷テストも行える。endless runner, WebGL benchmark, three.js">
+<meta name="claude:search" content="青いバラを集めて競馬場を走る、アニメ調（トゥーン）の横スクロール3Dランゲーム。青と白のドレスのちびキャラをタップやスペースキーでジャンプさせ、2段ジャンプの宙返りで高いバラを取る。景色はスタンド前、スタート地点、桜のコーナー、ダートコースと変わり、1人でバラを集めて走る。FPS、処理時間、描画回数、三角面数を表示し、1体から40体までの負荷テストも行える。endless runner, WebGL benchmark, three.js">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700;900&display=swap">
 <style>
@@ -40,6 +40,30 @@ td.bad{color:#b3123f;font-weight:900}
 #mute{position:fixed;right:max(12px,env(safe-area-inset-right));bottom:max(12px,env(safe-area-inset-bottom));font-size:14px;min-height:44px;padding:6px 16px}
 @media(max-width:560px){.sheet{border-radius:26px 26px 0 0;padding-top:18px}table{font-size:12.5px}th,td{padding:4px 3px}th{font-size:12px}#hud b{font-size:28px}}
 @media(max-height:480px){.sheet{padding-block:12px}.sheet p{margin-bottom:6px}h1{font-size:26px}button.main{min-height:48px}}
+
+/* The title retains a large, unobstructed character preview on compact screens. */
+.title-play{margin:8px 0}
+.title-help{font-size:14px;margin:8px 0 5px}
+#titleSettings summary{color:var(--blue);font-weight:700;cursor:pointer;min-height:44px;display:list-item;padding:11px 0}
+#titleSettings fieldset{margin-bottom:8px}
+#titleSettings button{min-height:44px;font-size:15px}
+@media(max-width:680px){
+  #title,#over{width:100%;padding:12px max(16px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));border-radius:20px 20px 0 0;max-height:46%;overscroll-behavior:contain}
+  #title h1{font-size:clamp(21px,6.3vw,30px);margin-bottom:5px;white-space:normal}
+  #title>p{font-size:14px;line-height:1.35;margin:0 0 7px}
+  .title-play{margin:6px 0}
+  .title-play button{width:100%;min-height:46px;font-size:18px;padding:8px 16px}
+  .title-help{font-size:13px;line-height:1.35;margin:5px 0 2px}
+  #titleSettings summary{font-size:13px;min-height:36px;padding:8px 0}
+  #titleSettings label{font-size:13px;min-height:40px;padding:4px 10px}
+  #titleSettings fieldset{gap:6px}
+  body[data-screen="title"] #perf,body[data-screen="over"] #perf{display:none}
+}
+@media(max-width:680px) and (max-height:390px){
+  #title,#over{max-height:52%;padding-top:8px}
+  #title h1{font-size:21px}
+  #title>p,.title-help{display:none}
+}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"}}</script>
 </head><body>
@@ -48,16 +72,21 @@ td.bad{color:#b3123f;font-weight:900}
 <div id="perf" hidden><dl id="perfList"></dl></div>
 <section class="sheet" id="title">
   <h1>ブルーローズ・ラン</h1>
-  <p>青いバラを集めて、競馬場をどこまでも走ります。10本集めるたびに仲間が1人増えます。</p>
+  <p>青いバラを集めて、競馬場をどこまでも走ろう。</p>
   <p id="load" role="status">モデルを読み込んでいます…</p>
   <div id="menu" hidden>
-    <fieldset><legend>キャラクターの細かさ</legend>
-      <label><input type="radio" name="q" id="q-std" value="mobile" checked>標準（主人公 約6万面）</label>
-      <label><input type="radio" name="q" id="q-lite" value="lite">軽量（全員 約3万面）</label>
-      <label><input type="checkbox" id="shadow" checked>影</label>
-      <label><input type="checkbox" id="line" checked>輪郭線</label></fieldset>
-    <div class="row"><button class="main" id="play">走る</button><button id="bench">負荷テスト</button></div>
-    <p style="margin:12px 0 0;font-size:14px">タップ、クリック、スペースキーでジャンプ。空中でもう1回跳ぶと宙返りし、高いバラに届きます。赤いアーチは跳ばずにくぐります。</p>
+    <div class="row title-play"><button class="main" id="play">走る</button></div>
+    <p class="title-help">タップまたはスペースでジャンプ。空中で再タップすると2段ジャンプ。赤いアーチはくぐろう。</p>
+    <details id="titleSettings" open>
+      <summary>画質・負荷テスト</summary>
+      <fieldset><legend>キャラクターの細かさ</legend>
+        <label><input type="radio" name="q" id="q-std" value="mobile" checked>標準（約6万面）</label>
+        <label><input type="radio" name="q" id="q-lite" value="lite">軽量（約3万面）</label>
+        <label><input type="checkbox" id="shadow" checked>影</label>
+        <label><input type="checkbox" id="line" checked>輪郭線</label>
+      </fieldset>
+      <button id="bench">負荷テスト</button>
+    </details>
   </div>
 </section>
 <section class="sheet" id="over" hidden>
@@ -84,7 +113,7 @@ import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const $ = id => document.getElementById(id);
-const show = (...ids) => ['title', 'over', 'testing', 'result', 'hud', 'mute'].forEach(i => { $(i).hidden = !ids.includes(i); });
+const show = (...ids) => { document.body.dataset.screen = ids[0] || ''; ['title', 'over', 'testing', 'result', 'hud', 'mute'].forEach(i => { $(i).hidden = !ids.includes(i); }); };
 const rand = (a, b) => a + Math.random() * (b - a);
 
 // ---------- 描画の準備 ----------
@@ -528,7 +557,7 @@ function toTitle() {
 }
 function start() {
   clearActors(); clearCourse(); resetWorld();
-  G = { v: SPEED0(), buf: 0, dist: 0, score: 0, lives: 3, y: 0, vy: 0, jumps: 0, safe: 0, next: 0, hist: [], total: 0, room: 0, flipT: -1, camY: 0, air: false, last: '', bag: [], zone: 0, hint: 0 };
+  G = { v: SPEED0(), buf: 0, dist: 0, score: 0, lives: 3, y: 0, vy: 0, jumps: 0, safe: 0, next: 0, flipT: -1, camY: 0, air: false, last: '', bag: [], zone: 0, hint: 0 };
   addActor(heroModel(), 'Run', 0, 0, FACE); mode = 'run'; show('hud', 'mute'); hud(); frameCamera(); sun.castShadow = $('shadow').checked;
 }
 function hud() {
@@ -592,7 +621,7 @@ function spawn() { // 袋から1つずつ引き、同じ並びが続かないよ
 }
 const ACCEL = .11;
 function step(dt) {
-  G.v = Math.min(SPEED_MAX(), G.v + dt * ACCEL); G.room += ((actors.length - 1) * (W / H < .9 ? .07 : .24) - G.room) * Math.min(1, dt); G.camY += (G.y - G.camY) * Math.min(1, dt * 5); frameCamera();
+  G.v = Math.min(SPEED_MAX(), G.v + dt * ACCEL); G.camY += (G.y - G.camY) * Math.min(1, dt * 5); frameCamera();
   const d = G.v * dt; G.dist += d; scroll(d);
   $('dist').textContent = `${Math.floor(G.dist)} m`;
   const here = chunks.find(m => Math.abs(m.position.x - 1) <= CH / 2)?.userData.zone; if (here != null && here !== G.zone) { G.zone = here; toast(ZONES[here]); }
@@ -612,54 +641,64 @@ function step(dt) {
   if (G.ground) { G.air = false; G.flipT = -1; if (G.buf) { G.buf = 0; jump(); } } else if (G.y > G.floor + .02) G.air = true;
   // 宙返り: 2段目の頂点（跳んでから UP2 秒後）で真っ逆さまになる
   let flip = 0; if (G.flipT >= 0) { G.flipT += dt; const u = Math.min(1, Math.max(0, (G.flipT - UP2) / FLIP + .5)); flip = u >= 1 ? 0 : u + Math.sin(u * Math.PI * 2) * -.06; }
-  G.total += dt; G.hist.unshift([G.total, G.y, flip, G.air]); while (G.hist.length > 2 && G.total - G.hist[G.hist.length - 1][0] > 2) G.hist.pop();
   for (const p of pick) {
     if (!p.on) { p.x -= d; continue; } p.x -= d; if (p.x < -6) p.on = false;
     else if (Math.abs(p.x) < .34 && p.y > G.y - .1 && p.y < G.y + 1.15) {
       p.on = false; p.pop = 1; G.score++; if (p.high) G.high = (G.high || 0) + 1; hud(); tone(880 + (G.score % 5) * 110, .1);
-      if (G.score % 10 === 0 && actors.length < 6) { const n = actors.length; addActor('lite', 'Run', -7, 0, FACE, Math.random()).slot = n; toast('仲間が増えました'); tone(660, .3, 'triangle', 1320); }
     }
   }
-  actors.forEach((a, i) => {
-    let q = G.hist[0], x = 0;
-    if (i) {
-      const tx = -(Math.ceil(i / 2) * .74 + (i % 2 ? 0 : .12)); a.lane ??= -7; a.lane += (tx - a.lane) * Math.min(1, dt * 2.5); x = a.lane; a.root.position.z = i % 2 ? -.42 : .38;
-      const t = G.total + x / G.v; q = G.hist.find(h => h[0] <= t) ?? [0, 0, 0, false];
-    }
-    a.pose(q[1], q[2]); a.root.position.x = x + a.dx; a.act.Run.setEffectiveTimeScale(q[3] ? .35 : .75 + G.v * .07);
-  });
+  const hero = actors[0]; hero.pose(G.y, flip); hero.root.position.x = hero.dx; hero.act.Run.setEffectiveTimeScale(G.air ? .35 : .75 + G.v * .07);
   const h = actors[0]; h.hurt = G.safe > .5; h.root.visible = !(G.safe > 0 && Math.floor(G.safe * 9) % 2);
 }
 function finish() {
   toastT = 0; $('toast').hidden = true; mode = 'over'; const rec = G.score > best; if (rec) { best = G.score; try { localStorage.setItem('blueRoseBest5', best); } catch { /* 保存できない環境 */ } }
-  clearCourse(); const n = actors.length;
+  clearCourse();
   actors.forEach((a, i) => { a.hurt = false; a.root.visible = true; a.play('Joy', .25, i ? rand(0, .3) : 0); a.flip = 0; a.root.scale.setScalar(1); a.root.rotation.set(0, .2, 0); const k = Math.ceil(i / 2) * (i % 2 ? -1 : 1); a.root.position.set(k * .72, 0, -Math.abs(k) * .3); });
   $('overTitle').textContent = `${G.score}本のバラを集めました`;
-  $('overText').textContent = `${Math.floor(G.dist)} m走り、仲間は${n - 1}人になりました。${rec ? '自己ベストです。' : `自己ベストは${best}本です。`}`;
+  $('overText').textContent = `${Math.floor(G.dist)} m走りました。${rec ? '自己ベストです。' : `自己ベストは${best}本です。`}`;
   show('over'); frameCamera(); [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => tone(f, .25, 'triangle'), i * 120));
 }
 
 function frameCamera() {
   const a = W / H, tall = a < .9; camera.aspect = a; camera.clearViewOffset();
   if (mode === 'run') {
-    // 速くなるほど引いて先を見せ、仲間が増えるほど左を空ける。主人公は左寄りに置き、近づいても先が見えるようにする
+    // 速くなるほど引いて先を見せる。主人公は左寄りに置き、先が見えるようにする
     const fast = G.v - 4.2, d = tall ? 9.1 + fast * 1.25 : ((a < 1.35 ? 7.2 : 6) + fast * (a < 1.35 ? .85 : .7)) * .85, half = Math.tan(Math.PI / 180 * 16) * a * d;
-    const cx = half - (tall ? .55 : 1.15) - G.room, up = tall ? .15 : .3 + G.camY * .3;
+    const cx = half - (tall ? .55 : 1.15) , up = tall ? .15 : .3 + G.camY * .3;
     camera.position.set(cx + d * .2, 1.45 + up, d); camera.lookAt(cx, (tall ? .85 : .95) + up, 0); aimSun(1.5, 0, 6.5);
   } else if (mode === 'test') {
     const d = tall ? 21 : a < 1.35 ? 14 : 10.5; camera.position.set(0, 3.4, d - 1.5); camera.lookAt(0, .5, -1.5); aimSun(0, -1.5, 6);
   } else {
-    const n = mode === 'over' ? actors.length : 1, d = tall ? 4 + n * 1.6 : 3.2 + n * .55;
-    camera.position.set(.3, 1.0, d); camera.lookAt(0, .58, 0); aimSun(0, 0, 4);
-    // シートに隠れないように人物を空いた側へ寄せる
-    if (W > 680) camera.setViewOffset(W, H, mode === 'over' ? -90 : -230, mode === 'over' ? H * .1 : 0, W, H); else camera.setViewOffset(W, H, 0, H * .2, W, H);
+    const mobile = W <= 680;
+    if (mobile) {
+      // Fit the character into the actual visible area above the menu, including after it expands.
+      const panel = !$('title').hidden ? $('title') : !$('over').hidden ? $('over') : !$('result').hidden ? $('result') : null;
+      const previewH = Math.max(80, Math.min(H, panel ? panel.getBoundingClientRect().top : H));
+      const halfFov = Math.tan(Math.PI / 180 * 16);
+      const d = Math.max(3.0, 1.48 * H / (2 * halfFov * previewH * .84), .9 * H / (2 * halfFov * W * .84));
+      camera.position.set(.18, 1.0, d); camera.lookAt(0, .6, 0);
+      camera.setViewOffset(W, H, 0, (H - previewH) / 2, W, H);
+    } else {
+      const d = 3.75;
+      camera.position.set(.3, 1.0, d); camera.lookAt(0, .58, 0);
+      camera.setViewOffset(W, H, mode === 'over' ? -90 : -230, mode === 'over' ? H * .1 : 0, W, H);
+    }
+    aimSun(0, 0, 4);
   }
   camera.updateProjectionMatrix();
 }
 function resize() {
   W = window.innerWidth || 1; H = window.innerHeight || 1; renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1)); renderer.setSize(W, H, false); frameCamera();
 }
+const compactTitle = window.matchMedia('(max-width:680px)');
+function syncTitleSettings(){ $('titleSettings').open = !compactTitle.matches; }
+syncTitleSettings();
+compactTitle.addEventListener?.('change', syncTitleSettings);
 window.addEventListener('resize', resize);
+const updatePreview = () => { if (mode === 'title' || mode === 'over') frameCamera(); };
+$('titleSettings').addEventListener('toggle', updatePreview);
+if (typeof ResizeObserver !== 'undefined') { const ro = new ResizeObserver(updatePreview); ['title','over','result'].forEach(id=>ro.observe($(id))); }
+document.fonts?.ready.then(updatePreview);
 
 function render() { renderer.info.reset(); camera.updateMatrixWorld(); toonLight.value.copy(TOON_DIR).transformDirection(camera.matrixWorldInverse); renderer.getDrawingBufferSize(lineRes.value); linePx.value = renderer.getPixelRatio(); renderer.render(scene, camera); }
 let prev = 0;
@@ -708,7 +747,7 @@ async function runBench() {
   $('rows').innerHTML = out.map(r => `<tr><td>${r.m.toUpperCase()}<td>${r.n}<td>${r.fps.toFixed(0)}<td>${r.low.toFixed(0)}<td>${r.js.toFixed(1)}<td class="${r.cost > 16.7 ? 'bad' : ''}">${r.cost.toFixed(1)}<td>${r.calls}<td>${man(r.tris)}</tr>`).join('');
   $('env').textContent = env;
   report = ['ブルーローズ・ラン 負荷テスト', env, navigator.userAgent, 'モデル,体数,FPS,遅い1%,JS ms,1フレームの処理 ms,描画回数,三角面', ...out.map(r => [r.m.toUpperCase(), r.n, r.fps.toFixed(1), r.low.toFixed(1), r.js.toFixed(2), r.cost.toFixed(2), r.calls, r.tris].join(','))].join('\n');
-  window.__report = out; mode = 'title'; addActor(heroModel(), 'Joy', 0, 0, .2); frameCamera(); show('result');
+  window.__report = out; mode = 'title'; addActor(heroModel(), 'Joy', 0, 0, .2); show('result'); frameCamera();
 }
 
 // ---------- 操作 ----------
@@ -723,7 +762,7 @@ window.__game = { get state() { return { mode, G, actors: actors.length }; }, ob
 
 resize(); requestAnimationFrame(tick);
 try {
-  await loadModel('lite'); await loadModel('mobile'); toTitle(); $('load').hidden = true; $('menu').hidden = false;
+  await loadModel('lite'); await loadModel('mobile'); $('load').hidden = true; $('menu').hidden = false; toTitle();
 } catch (e) { $('load').textContent = `モデルを読み込めませんでした（${e.message}）`; console.error(e); }
 
 </script>
