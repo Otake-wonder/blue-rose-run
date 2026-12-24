@@ -209,7 +209,8 @@ async function loadModel(name) {
   gltf.scene.traverse(o => { if (/^Skirt\d\d01$/.test(o.name)) { o.getWorldPosition(v).sub(hip); const f = v.z / Math.hypot(v.x, v.z); if (f > .1) gltf.skirt.push([o.name, -.75 * f]); } });
   models[name] = gltf;
 }
-const FLIP_H = .52, qFlip = new THREE.Quaternion(), qFace = new THREE.Quaternion(), qTuck = new THREE.Quaternion(), qPar = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), SIDE = new THREE.Vector3(1, 0, 0), FWD = new THREE.Vector3(0, 0, 1);
+const SIZE = 1.3, FLIP_H = .52 * SIZE, // 走る場面では人物を大きく見せる。当たり判定は変えない
+  qFlip = new THREE.Quaternion(), qFace = new THREE.Quaternion(), qTuck = new THREE.Quaternion(), qPar = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), SIDE = new THREE.Vector3(1, 0, 0), FWD = new THREE.Vector3(0, 0, 1);
 const TUCK = [['UpperLegL', -.95], ['UpperLegR', -.8], ['LowerLegL', 1.5], ['LowerLegR', 1.35], ['Spine', .18], ['Chest', .15], ['Neck', .15]]; // 宙返り中に曲げる骨と角度
 class Chibi {
   constructor(name) {
@@ -251,7 +252,7 @@ class Chibi {
   }
   pose(y, flip) { // flip: 0〜1で前方へ1回転。腰の高さを中心に回す
     this.flip = flip; const a = -Math.PI * 2 * flip; qFlip.setFromAxisAngle(FWD, a);
-    this.root.quaternion.copy(qFlip).multiply(qFace.setFromAxisAngle(UP, FACE)); this.root.position.y = y + FLIP_H * (1 - Math.cos(a)); this.dx = FLIP_H * Math.sin(a);
+    this.root.scale.setScalar(SIZE); this.root.quaternion.copy(qFlip).multiply(qFace.setFromAxisAngle(UP, FACE)); this.root.position.y = y + FLIP_H * (1 - Math.cos(a)); this.dx = FLIP_H * Math.sin(a);
   }
   dispose() { this.root.removeFromParent(); this.mixer.stopAllAction(); this.skeleton.dispose(); }
 }
@@ -468,7 +469,7 @@ const KINDS = [
   // 芝の台: 上に乗って走れる
   { w: 2.5, h: .55, n: 2, top: true, geo: () => [box(5, .45, 1.7, 0xc98f6a, 0, .225, 0), box(5.08, .1, 1.8, 0x7cc466, 0, .5, 0), ...Array.from({ length: 13 }, (_, i) => box(.03, .1, .02, 0x9a6549, -2.4 + i * .4, .14 + (i % 3) * .11, .855)), ...[.15, .28].map(y => box(4.98, .018, .02, 0x9a6549, 0, y, .855)), ...[-2.3, 2.3].map(x => box(.2, .45, 1.74, WH, x, .226, 0))] },
   // 赤いアーチ: 跳ぶとぶつかる。走ったままくぐる
-  { w: .3, h: 9, n: 3, gate: true, geo: () => [...[-1, 1].flatMap(z => [box(.2, 2.9, .16, WH, 0, 1.45, z), box(.34, .14, .3, 0xd9d6ea, 0, .07, z)]), box(.3, .16, 2.3, WH, 0, 2.94, 0), box(.32, 1.5, 1.86, 0xd23b52, 0, 2.1, 0), ...[1.5, 2.7].map(y => box(.34, .12, 1.88, 0xf4c542, 0, y, 0)), ...Array.from({ length: 5 }, (_, i) => paint(at(new THREE.CircleGeometry(.13, 12), -.165, 2.1, (i - 2) * .36, 0, -Math.PI / 2), WH)), paint(at(new THREE.CircleGeometry(.1, 12), 0, 2.1, .935), WH), ...[-.7, -.35, 0, .35, .7].map(z => paint(at(new THREE.ConeGeometry(.1, .2, 6), 0, 1.26, z, Math.PI), 0x9c2f57))] },
+  { w: .3, h: 9, n: 3, gate: true, geo: () => [...[-1, 1].flatMap(z => [box(.2, 2.9, .16, WH, 0, 1.45, z), box(.34, .14, .3, 0xd9d6ea, 0, .07, z)]), box(.3, .16, 2.3, WH, 0, 2.94, 0), box(.32, 1.3, 1.86, 0xd23b52, 0, 2.24, 0), ...[1.7, 2.75].map(y => box(.34, .12, 1.88, 0xf4c542, 0, y, 0)), ...Array.from({ length: 5 }, (_, i) => paint(at(new THREE.CircleGeometry(.13, 12), -.165, 2.22, (i - 2) * .36, 0, -Math.PI / 2), WH)), paint(at(new THREE.CircleGeometry(.1, 12), 0, 2.22, .935), WH), ...[-.7, -.35, 0, .35, .7].map(z => paint(at(new THREE.ConeGeometry(.1, .2, 6), 0, 1.52, z, Math.PI), 0x9c2f57))] },
 ];
 const obstacles = KINDS.flatMap((k, i) => { const g = smoothNormals(mergeGeometries(k.geo())); return Array.from({ length: k.n ?? 3 }, () => { const m = new THREE.Mesh(g, flat); m.castShadow = m.receiveShadow = true; m.visible = false; m.add(new THREE.Mesh(g, propLine)); scene.add(m); return { m, k, i }; }); });
 const MAXR = 80;
@@ -591,7 +592,7 @@ function spawn() { // 袋から1つずつ引き、同じ並びが続かないよ
 }
 const ACCEL = .11;
 function step(dt) {
-  G.v = Math.min(SPEED_MAX(), G.v + dt * ACCEL); G.room += ((actors.length - 1) * (W / H < .9 ? .07 : .17) - G.room) * Math.min(1, dt); G.camY += (G.y - G.camY) * Math.min(1, dt * 5); frameCamera();
+  G.v = Math.min(SPEED_MAX(), G.v + dt * ACCEL); G.room += ((actors.length - 1) * (W / H < .9 ? .07 : .24) - G.room) * Math.min(1, dt); G.camY += (G.y - G.camY) * Math.min(1, dt * 5); frameCamera();
   const d = G.v * dt; G.dist += d; scroll(d);
   $('dist').textContent = `${Math.floor(G.dist)} m`;
   const here = chunks.find(m => Math.abs(m.position.x - 1) <= CH / 2)?.userData.zone; if (here != null && here !== G.zone) { G.zone = here; toast(ZONES[here]); }
@@ -622,7 +623,7 @@ function step(dt) {
   actors.forEach((a, i) => {
     let q = G.hist[0], x = 0;
     if (i) {
-      const tx = -(Math.ceil(i / 2) * .66 + (i % 2 ? 0 : .12)); a.lane ??= -7; a.lane += (tx - a.lane) * Math.min(1, dt * 2.5); x = a.lane; a.root.position.z = i % 2 ? -.42 : .38;
+      const tx = -(Math.ceil(i / 2) * .74 + (i % 2 ? 0 : .12)); a.lane ??= -7; a.lane += (tx - a.lane) * Math.min(1, dt * 2.5); x = a.lane; a.root.position.z = i % 2 ? -.42 : .38;
       const t = G.total + x / G.v; q = G.hist.find(h => h[0] <= t) ?? [0, 0, 0, false];
     }
     a.pose(q[1], q[2]); a.root.position.x = x + a.dx; a.act.Run.setEffectiveTimeScale(q[3] ? .35 : .75 + G.v * .07);
@@ -632,7 +633,7 @@ function step(dt) {
 function finish() {
   toastT = 0; $('toast').hidden = true; mode = 'over'; const rec = G.score > best; if (rec) { best = G.score; try { localStorage.setItem('blueRoseBest5', best); } catch { /* 保存できない環境 */ } }
   clearCourse(); const n = actors.length;
-  actors.forEach((a, i) => { a.hurt = false; a.root.visible = true; a.play('Joy', .25, i ? rand(0, .3) : 0); a.flip = 0; a.root.rotation.set(0, .2, 0); const k = Math.ceil(i / 2) * (i % 2 ? -1 : 1); a.root.position.set(k * .72, 0, -Math.abs(k) * .3); });
+  actors.forEach((a, i) => { a.hurt = false; a.root.visible = true; a.play('Joy', .25, i ? rand(0, .3) : 0); a.flip = 0; a.root.scale.setScalar(1); a.root.rotation.set(0, .2, 0); const k = Math.ceil(i / 2) * (i % 2 ? -1 : 1); a.root.position.set(k * .72, 0, -Math.abs(k) * .3); });
   $('overTitle').textContent = `${G.score}本のバラを集めました`;
   $('overText').textContent = `${Math.floor(G.dist)} m走り、仲間は${n - 1}人になりました。${rec ? '自己ベストです。' : `自己ベストは${best}本です。`}`;
   show('over'); frameCamera(); [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => tone(f, .25, 'triangle'), i * 120));
@@ -641,9 +642,9 @@ function finish() {
 function frameCamera() {
   const a = W / H, tall = a < .9; camera.aspect = a; camera.clearViewOffset();
   if (mode === 'run') {
-    // 速くなるほど引いて先を見せ、仲間が増えるほど左を空ける
-    const fast = G.v - 4.2, d = (tall ? 9.6 : a < 1.35 ? 7.2 : 6) + fast * (tall ? 1.3 : a < 1.35 ? .85 : .7), cx = tall ? Math.tan(Math.PI / 180 * 16) * a * d - .5 - G.room : (a < 1.35 ? 1.3 : 1.5) + fast * .2 - G.room;
-    const up = tall ? .1 : .3 + G.camY * .2;
+    // 速くなるほど引いて先を見せ、仲間が増えるほど左を空ける。主人公は左寄りに置き、近づいても先が見えるようにする
+    const fast = G.v - 4.2, d = tall ? 9.1 + fast * 1.25 : ((a < 1.35 ? 7.2 : 6) + fast * (a < 1.35 ? .85 : .7)) * .85, half = Math.tan(Math.PI / 180 * 16) * a * d;
+    const cx = half - (tall ? .55 : 1.15) - G.room, up = tall ? .15 : .3 + G.camY * .3;
     camera.position.set(cx + d * .2, 1.45 + up, d); camera.lookAt(cx, (tall ? .85 : .95) + up, 0); aimSun(1.5, 0, 6.5);
   } else if (mode === 'test') {
     const d = tall ? 21 : a < 1.35 ? 14 : 10.5; camera.position.set(0, 3.4, d - 1.5); camera.lookAt(0, .5, -1.5); aimSun(0, -1.5, 6);
